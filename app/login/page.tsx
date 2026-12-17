@@ -23,6 +23,7 @@ export default function LoginPage() {
         <Suspense>
           <LoginForm />
         </Suspense>
+        <p className="text-center text-xs text-muted">© 2026 Stonemills</p>
       </div>
     </main>
   );

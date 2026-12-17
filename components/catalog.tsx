@@ -59,7 +59,7 @@ export function StoreFooter() {
         </a>
       </div>
       <Link href="/" className="underline-offset-4 hover:text-fg hover:underline">
-        Hecho con Logcase
+        Hecho con Logcase · © 2026 Stonemills
       </Link>
     </footer>
   );

@@ -12,9 +12,11 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "node --env-file-if-exists=.env.local db/seed.mts",
     "db:migrate-images": "node --env-file-if-exists=.env.local db/migrate-images.mts",
+    "db:migrate-images-r2": "node --env-file-if-exists=.env.local db/migrate-images-r2.mts",
     "admin:create": "node --env-file-if-exists=.env.local db/create-admin.mts"
   },
   "dependencies": {
+    "aws4fetch": "^1.0.20",
     "better-auth": "^1.7.14",
     "drizzle-orm": "^0.45.4",
     "next": "16.4.3",

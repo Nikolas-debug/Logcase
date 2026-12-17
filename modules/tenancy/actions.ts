@@ -9,6 +9,7 @@ import { requireShopAccess, requireStaff } from "../auth/access";
 import { auth } from "../auth/auth";
 import { memberships, user } from "../auth/schema";
 import { syncCategories } from "../catalog/categories";
+import { isShopImage } from "../media/r2";
 import { shops } from "./schema";
 
 export type ShopInput = { name: string; tagline: string; city: string; whatsapp: string; instagram: string; accent: string; logo: string; categories: string[] };
@@ -28,7 +29,7 @@ function themeFor(accent: string): Theme {
   return { bg: "#fbfbf5", surface: "#ffffff", raised: "#f3efec", text: "#0a0a0a", muted: "#5e5860", accent, ink: light ? "#0a0a0a" : "#ffffff" };
 }
 
-function clean(input: ShopInput): ShopInput | string {
+function clean(slug: string, input: ShopInput): ShopInput | string {
   const v = {
     ...input,
     name: input.name.trim(),
@@ -41,7 +42,7 @@ function clean(input: ShopInput): ShopInput | string {
   if (!v.name) return "El nombre es obligatorio.";
   if (!WHATSAPP.test(v.whatsapp)) return WHATSAPP_ERROR;
   if (!/^#[0-9a-f]{6}$/i.test(v.accent)) return "Color de acento inválido.";
-  if (v.logo && !/^[\w-]{8,100}$/.test(v.logo)) return "Logo inválido, súbelo de nuevo.";
+  if (v.logo && !isShopImage(slug, v.logo)) return "Logo inválido, súbelo de nuevo.";
   if (!v.categories.length) return "Agrega al menos una categoría.";
   return v;
 }
@@ -103,7 +104,7 @@ export async function setShopActive(slug: string, active: boolean): Promise<Resu
 // Owner: the shop's own details (admin → Tienda).
 export async function updateShop(slug: string, input: ShopInput): Promise<Result> {
   const { shop } = await requireShopAccess(slug);
-  const v = clean(input);
+  const v = clean(slug, input);
   if (typeof v === "string") return { error: v };
   const cats = await syncCategories(shop.id, v.categories);
   if (cats.error) return cats;
@@ -111,7 +112,7 @@ export async function updateShop(slug: string, input: ShopInput): Promise<Result
     .update(shops)
     .set({ name: v.name, tagline: v.tagline, city: v.city, whatsapp: v.whatsapp, instagram: v.instagram || null, logoImageId: v.logo || null, theme: { ...shop.theme, accent: v.accent, ink: themeFor(v.accent).ink } })
     .where(eq(shops.id, shop.id));
-  // ponytail: a replaced logo stays on Cloudflare; reuse catalog's dropUnused if logos change often.
+  // ponytail: a replaced logo stays in R2; reuse catalog's dropUnused if logos change often.
   updateTag(`shop:${slug}`);
   updateTag("shops");
   return {};

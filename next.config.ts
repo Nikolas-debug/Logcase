@@ -4,8 +4,11 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
-  // Photos come from Cloudflare Images once its account hash is configured (ARCHITECTURE.md).
-  ...(process.env.NEXT_PUBLIC_CF_IMAGES_HASH && { images: { loader: "custom", loaderFile: "./lib/image-loader.ts" } }),
+  // Photos come from R2 via Cloudflare transformations once the image origin is configured.
+  // Every width is a unique transformation (Free plan: 5.000/month), so keep these lists short.
+  ...(process.env.NEXT_PUBLIC_IMG_ORIGIN && {
+    images: { loader: "custom", loaderFile: "./lib/image-loader.ts", deviceSizes: [640, 828, 1200, 1920], imageSizes: [48, 96, 128, 256] },
+  }),
   turbopack: {
     rules: {
       "*.css": {

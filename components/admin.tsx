@@ -14,7 +14,7 @@ import { container } from "./catalog";
 import { Icon } from "./icons";
 import { useShop } from "./shop-provider";
 
-// Downscale on the phone (saves data), then upload straight to Cloudflare. Returns the image ID.
+// Downscale on the phone (saves data), then upload straight to R2. Returns the object key.
 function downscale(file: File, max: number): Promise<Blob> {
   return new Promise((resolve, reject) => {
     const img = new window.Image();
@@ -32,12 +32,10 @@ function downscale(file: File, max: number): Promise<Blob> {
   });
 }
 
-// ponytail: a photo uploaded and then cancelled stays on Cloudflare unused; add a periodic cleanup if that adds up.
+// ponytail: a photo uploaded and then cancelled stays in R2 unused; add a periodic cleanup if that adds up.
 export async function uploadPhoto(file: File, getUrl: () => Promise<{ id: string; uploadURL: string }>) {
   const [blob, { id, uploadURL }] = await Promise.all([downscale(file, 2000), getUrl()]);
-  const form = new FormData();
-  form.append("file", blob, "foto.webp");
-  const r = await fetch(uploadURL, { method: "POST", body: form });
+  const r = await fetch(uploadURL, { method: "PUT", body: blob, headers: { "Content-Type": "image/webp" } });
   if (!r.ok) throw new Error(`upload ${r.status}`);
   return id;
 }

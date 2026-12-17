@@ -14,7 +14,7 @@ export const categories = pgTable(
   (t) => [unique().on(t.shopId, t.name)],
 );
 
-// imageId: Cloudflare Images ID. Until the migration (CLAUDE.md roadmap step 9) it holds a /public path.
+// imageId: R2 object key (<shop>/<kind>/<uuid>.webp); seed rows may still hold a /public path.
 export const products = pgTable(
   "products",
   {

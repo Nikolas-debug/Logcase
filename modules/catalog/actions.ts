@@ -5,14 +5,13 @@ import { updateTag } from "next/cache";
 import { db } from "@/db";
 import type { Product, Slide } from "@/lib/shops";
 import { requireShopAccess } from "../auth/access";
-import { createUpload, deleteImage } from "../media/cloudflare";
+import { createUpload, deleteImage, isShopImage } from "../media/r2";
 import { shops } from "../tenancy/schema";
 import { categories, products, slides } from "./schema";
 
 type Result = { error?: string };
-const IMAGE_ID = /^[\w-]{8,100}$/;
 
-// One-time Cloudflare URL; the browser uploads the photo straight to it.
+// Presigned R2 URL; the browser uploads the photo straight to it.
 export async function createPhotoUpload(slug: string, kind: "product" | "slide" | "logo") {
   await requireShopAccess(slug);
   return createUpload({ shop: slug, kind });
@@ -23,7 +22,7 @@ async function categoryIds(shopId: string) {
   return new Map(rows.map((c) => [c.name, c.id]));
 }
 
-// Delete from Cloudflare only when no product, slide or logo still points at the image.
+// Delete from R2 only when no product, slide or logo still points at the image.
 async function dropUnused(ids: (string | null | undefined)[]) {
   for (const id of new Set(ids)) {
     if (!id || id.startsWith("/")) continue;
@@ -38,7 +37,7 @@ export async function saveProduct(slug: string, p: Product, prevRef?: string): P
   const name = p.name.trim();
   if (!ref || !name) return { error: "Nombre y referencia son obligatorios." };
   if (!Number.isInteger(p.price) || p.price < 0 || !Number.isInteger(p.stock) || p.stock < 0) return { error: "Precio y stock deben ser números enteros." };
-  if (!IMAGE_ID.test(p.image)) return { error: "Agrega una foto." };
+  if (!isShopImage(slug, p.image)) return { error: "Agrega una foto." };
   const categoryId = (await categoryIds(shop.id)).get(p.category);
   if (!categoryId) return { error: "Elige una categoría válida." };
 
@@ -69,7 +68,7 @@ export async function deleteProduct(slug: string, ref: string): Promise<Result> 
 // The carousel is small and edited as a whole list (order matters), so it is replaced in one transaction.
 export async function saveSlides(slug: string, list: Slide[]): Promise<Result> {
   const { shop } = await requireShopAccess(slug);
-  if (list.some((s) => !s.title.trim() || !IMAGE_ID.test(s.image))) return { error: "Cada diapositiva necesita título y foto." };
+  if (list.some((s) => !s.title.trim() || !isShopImage(slug, s.image))) return { error: "Cada diapositiva necesita título y foto." };
   const cats = await categoryIds(shop.id);
   const before = await db.select({ imageId: slides.imageId }).from(slides).where(eq(slides.shopId, shop.id));
   await db.transaction(async (tx) => {
