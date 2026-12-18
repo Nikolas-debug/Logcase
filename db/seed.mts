@@ -5,10 +5,10 @@ import { shops as seed } from "../lib/shops.ts";
 import { categories, products, slides } from "../modules/catalog/schema.ts";
 import { shops } from "../modules/tenancy/schema.ts";
 import { db } from "./index.ts";
-import cloudflare from "./cloudflare-ids.json" with { type: "json" };
+import r2 from "./r2-keys.json" with { type: "json" };
 
-// Local path → Cloudflare image ID for photos already uploaded (written by db:migrate-images).
-const ids: Record<string, string> = cloudflare;
+// Local path → R2 key for photos already uploaded (written by db:migrate-images-r2).
+const ids: Record<string, string> = r2;
 const image = (path: string) => ids[path] ?? path;
 
 for (const s of Object.values(seed)) {

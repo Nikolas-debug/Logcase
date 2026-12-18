@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { VERSION } from "@/lib/version";
 import { authClient } from "@/modules/auth/client";
+import imageLoader from "@/lib/image-loader";
+import { createTestUpload, deleteTestImage } from "@/modules/media/actions";
 import { createShop, grantAccess, setShopActive } from "@/modules/tenancy/actions";
-import { EditDialog, field } from "./admin";
+import { EditDialog, field, uploadPhoto } from "./admin";
 import { ShopLogo } from "./catalog";
 import { Icon } from "./icons";
 
@@ -163,6 +165,8 @@ export function Panel({ shops, email }: { shops: PanelShop[]; email: string }) {
             </li>
           )}
         </ul>
+
+        <PhotoCheck />
       </div>
 
       <EditDialog dialog={dialog} title={granting ? `Dar acceso a ${granting.name}` : "Nueva tienda"} error={error} onSubmit={submit}>
@@ -215,5 +219,59 @@ export function Panel({ shops, email }: { shops: PanelShop[]; email: string }) {
         </div>
       </EditDialog>
     </main>
+  );
+}
+
+// Runs a shop owner's photo path end to end with a throwaway image: signed URL → browser PUT to R2 (needs the
+// bucket's CORS rule) → resized load from the image origin → delete.
+function PhotoCheck() {
+  const [log, setLog] = useState<string[]>([]);
+  const [running, setRunning] = useState(false);
+
+  const run = async () => {
+    setRunning(true);
+    setLog([]);
+    const step = (line: string) => setLog((l) => [...l, line]);
+    let id = "";
+    try {
+      const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+      canvas.getContext("2d")!.fillRect(0, 0, 64, 64);
+      const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp"));
+      id = await uploadPhoto(new File([blob!], "test.webp", { type: "image/webp" }), createTestUpload);
+      step(`✓ Subida a R2: ${id}`);
+      const src = imageLoader({ src: id, width: 64 });
+      await new Promise((ok, fail) => Object.assign(new window.Image(), { onload: ok, onerror: () => fail(new Error(`no carga ${src}`)), src }));
+      step("✓ Carga redimensionada desde el dominio de imágenes");
+    } catch (e) {
+      // A CORS block surfaces as a TypeError from fetch, with no status.
+      step(`✗ ${e instanceof TypeError ? "Subida bloqueada (¿regla CORS del bucket?)" : (e as Error).message}`);
+    }
+    if (id) {
+      try {
+        await deleteTestImage(id);
+        step("✓ Borrada de R2");
+      } catch (e) {
+        step(`✗ Borrado: ${(e as Error).message}`);
+      }
+    }
+    setRunning(false);
+  };
+
+  return (
+    <section className="flex flex-col gap-3 rounded-[1.25rem] bg-surface p-5 ring-1 ring-black/6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-lg font-medium">Prueba de fotos</h2>
+        <button className="btn text-sm ring-1 ring-black/12 hover:bg-raised disabled:opacity-50" onClick={run} disabled={running}>
+          {running ? "Probando…" : "Probar subida"}
+        </button>
+      </div>
+      {log.length > 0 && (
+        <ul aria-live="polite" className="flex flex-col gap-1 break-all font-mono text-sm">
+          {log.map((l) => (
+            <li key={l} className={l.startsWith("✗") ? "text-[#dc2626]" : ""}>{l}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
